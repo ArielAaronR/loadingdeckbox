@@ -63,10 +63,21 @@ a print-file link ever ends up in the page.
 
 ## Price panel
 
-The bottom of the Skins panel shows a running total: the box ($30), the optional spring (+$5) and every
+The bottom of the Skins panel shows a running total: the box ($30), the optional spring (+$5), the lid divider
+(free; the same switch as the toolbar's Lid divider button) and every
 plate that has the customer's art. Plate prices are by size (50¢ steps) and each case version's plates add
 up to $15, so a box with art on every plate is $45 ($50 with the spring). Edit the prices in `PRICING` near the top of the editor script;
 `tests/price_e2e.js` checks that every plate has a price and that each version still adds up to $15.
+If you change prices, change `PRICING` in `orders/apps-script.gs` too (`tests/order_script.js` checks they match).
+
+## Orders
+
+**Order this case** (under the price panel) opens a short form: name, email, notes, and the price summary.
+Sending it uploads the customer's art as a 600 ppi ZIP (only the plates with art, up to 35 MB) to a Google Apps
+Script in the shop's own Google account. That script adds a row to an **Orders** sheet (box, colour, spring, lid divider, plates, total) with a Status dropdown,
+saves the ZIP to Drive, and emails the owner `[Loading Deck] Order #1001 · …`. The button stays hidden until
+`ORDER_URL` (next to `PRICING`) is set. Setup steps: [`orders/SETUP.md`](orders/SETUP.md). No email address
+is stored in this repo.
 
 ## Feature flags
 
@@ -100,7 +111,7 @@ of the app in a few short steps. Their choice is remembered in the browser (`loc
 cd tests
 npm install
 npm run setup     # installs Chromium for Playwright + makes the test photos
-npm test          # 38 core + 18 layer + 12 case-version + 4 model-protection + 8 price + 14 divider + 11 jig-sheet + 4 hosted-download + 15 "Your model" + 13 tour checks
+npm test          # 38 core + 18 layer + 12 case-version + 4 model-protection + 8 price + 12 order-script + 12 order-form + 14 divider + 11 jig-sheet + 4 hosted-download + 15 "Your model" + 13 tour checks
 ```
 
 The tests serve `../index.html` and route the CDN libraries to the local npm copies, so they run offline.

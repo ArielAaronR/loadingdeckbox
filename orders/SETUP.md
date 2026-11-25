@@ -1,0 +1,59 @@
+# Order sheet setup (about 10 minutes, once)
+
+Orders from the site go to a Google Sheet in your own Google account. Each order:
+
+- adds a row to the **Orders** tab, with a **Status** dropdown (New → Paid → Printing → Shipped, or Cancelled),
+- saves the customer's art as a ZIP in a Drive folder called **Loading Deck orders**, linked from the row,
+- emails you `[Loading Deck] Order #1001 · Strap loops · $40.50`. Replying to that email goes to the customer.
+
+It's free. Google's daily limit is about 100 notification emails, far more than you'll need.
+
+## 1. Make the sheet and paste the script
+
+1. Go to [sheets.new](https://sheets.new) and name the sheet, for example **Loading Deck Orders**.
+2. Open **Extensions → Apps Script**.
+3. Delete what's in `Code.gs`, then paste in all of [`apps-script.gs`](apps-script.gs). Press **Save** (the disk icon).
+
+## 2. Run setup once
+
+1. In the function list at the top (next to **Run**), choose **setup**, then press **Run**.
+2. Google asks for permission. Choose your account, then **Advanced → Go to … (unsafe) → Allow**.
+   The "unsafe" warning appears because you wrote the script yourself and Google hasn't reviewed it.
+   It asks for access to this sheet, to create the Drive folder, and to send email as you.
+3. Back in the sheet there's now an **Orders** tab with headers and the status dropdown.
+
+## 3. Publish it as a web app
+
+1. Press **Deploy → New deployment**.
+2. Click the gear next to "Select type" and choose **Web app**.
+3. Set:
+   - **Execute as:** Me
+   - **Who has access:** Anyone
+4. Press **Deploy**, then copy the **Web app URL**. It ends in `/exec`.
+
+"Anyone" means anyone can *send* an order to it. Nobody else can see the sheet, the Drive folder or your email address.
+
+## 4. Switch on the Order button
+
+Send that URL to Claude, or put it in `index.html` yourself:
+
+```js
+const ORDER_URL='https://script.google.com/macros/s/…/exec';
+```
+
+Push the change. The **Order this case** button then appears under the price panel.
+
+## Later changes to the script
+
+After editing the script, use **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**.
+That keeps the same URL. A *New deployment* gives a new URL, which you'd have to put in the site again.
+
+If you change prices, change `PRICING` in both `index.html` and the script. The script works out the total itself,
+so a customer can't change the price in their browser. `tests/order_script.js` checks that the two price lists match.
+
+## Using the sheet
+
+- Change **Status** from the dropdown as each order moves along. The colours follow it.
+- Use **Data → Create a filter** to show only New or Paid orders.
+- Order numbers start at 1001. The Google Sheets phone app works for checking orders on the go.
+- Junk orders: delete the row (and its ZIP in Drive). The form has a hidden spam trap that drops most bots.

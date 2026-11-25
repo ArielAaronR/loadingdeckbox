@@ -1,0 +1,46 @@
+// Order form → Google Apps Script web app (faked here)
+const {chromium}=require('playwright'),fs=require('fs'); const W=process.env.APP||'../';
+const res=[]; const t=async(n,f)=>{ let r; try{ r=await f(); }catch(e){ r=e.message.split('\n')[0]; } const ok=r===true; res.push(ok); console.log((ok?'PASS ':'FAIL ')+n+(ok?'':' — '+r)); };
+const URL_='https://script.google.com/macros/s/TEST/exec';
+(async()=>{ const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']}); const p=await (await b.newContext({viewport:{width:1440,height:900}})).newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+  await p.addInitScript(()=>{ try{ localStorage.setItem('loadingdeck:tour:v1','dismissed'); localStorage.removeItem('loadingdeck:spring:v1'); localStorage.removeItem('loadingdeck:divider:v1'); }catch(e){} });
+  let withUrl=false, posts=[], reply={ok:true,order:1001,total:'$38.50'}, fail=false;
+  await p.route('**/*',r=>{ const q=r.request(), u=q.url();
+    if(u.includes('three@0.160.0/'))return r.fulfill({path:'node_modules/three/'+u.split('three@0.160.0/')[1],contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'}});
+    if(u.startsWith('http://app/')){ let h=fs.readFileSync(W+'index.html','utf8'); if (withUrl) h=h.replace("const ORDER_URL='';",`const ORDER_URL='${URL_}';`); return r.fulfill({body:h,contentType:'text/html'}); }
+    if(u===URL_){ if (fail) return r.abort(); posts.push({body:q.postData(), type:q.headers()['content-type']}); return r.fulfill({body:JSON.stringify(reply),contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'}}); }
+    return r.abort(); });
+  const load=async()=>{ await p.goto('http://app/'); await p.waitForFunction(()=>document.getElementById('loading').hidden); await p.waitForTimeout(300); };
+
+  await load();
+  await t('No Order button until ORDER_URL is set', async()=> (await p.isHidden('#orderBtn')) || 'button shows');
+  withUrl=true; await load();
+  await p.click('[data-slot="Lid_Top"]'); await p.waitForTimeout(150); await p.click('#addText'); await p.waitForTimeout(250);
+  await p.click('[data-fil="#2a2c30"]'); await p.waitForTimeout(150);
+  await t('Lid divider in the price panel is free and follows the toolbar toggle', async()=>{ const before=await p.textContent('#priceTotal'); await p.check('#divPrice'); await p.waitForTimeout(200);
+    const on=await p.getAttribute('#divBtn','aria-pressed'), after=await p.textContent('#priceTotal'); await p.click('#divBtn'); await p.waitForTimeout(200); const off=!(await p.isChecked('#divPrice'));
+    await p.click('#divBtn'); await p.waitForTimeout(200);
+    return (on==='true' && before===after && off && await p.isChecked('#divPrice')) || `${on} ${before} ${after} ${off}`; });
+  await t('Order button opens the form with the price summary', async()=>{ await p.click('#orderBtn'); await p.waitForTimeout(150);
+    const open=await p.evaluate(()=>document.getElementById('orderDlg').open), tot=await p.textContent('#orderTotal'), lines=await p.textContent('#orderLines');
+    return (open && tot==='$33.50' && /Strap loops · Black/.test(lines) && /Lid top/.test(lines) && /No spring/.test(lines) && /Lid divider\s*Free/.test(lines)) || `${open} ${tot} ${lines}`; });
+  await t('Name and email are required before anything is sent', async()=>{ await p.click('#orderSend'); await p.waitForTimeout(300); return (posts.length===0 && await p.evaluate(()=>document.getElementById('orderDlg').open)) || 'sent '+posts.length; });
+  await t('Spam-trap field is off screen and out of the tab order', async()=> await p.$eval('[name=website]',e=>{ const r=e.getBoundingClientRect(); return r.right<0 && e.tabIndex===-1 && e.closest('[aria-hidden=true]')!==null; }) || 'visible');
+  await p.fill('[name=name]','Sam Rivera'); await p.fill('[name=email]','sam@example.test'); await p.fill('[name=notes]','Blue strap please');
+  await t('Sends the order to the sheet, then shows the order number', async()=>{ await p.click('#orderSend'); await p.waitForSelector('#orderDone:not([hidden]),#orderStatus.err',{timeout:30000}); if (await p.$('#orderStatus.err')) return 'error: '+await p.textContent('#orderStatus');
+    const msg=await p.textContent('#orderDoneMsg'); return (posts.length===1 && /Order #1001/.test(msg) && /sam@example\.test/.test(msg)) || msg; });
+  const d=JSON.parse(posts[0]?.body||'{}');
+  await t('Sent as text/plain (no CORS preflight) with box, colour, spring, plates and total', async()=>
+    (/^text\/plain/.test(posts[0].type) && d.name==='Sam Rivera' && d.notes==='Blue strap please' && d.variant==='loops' && d.colour==='Black' && d.spring===false && d.divider===true
+      && JSON.stringify(d.plates)==='["Lid_Top"]' && d.labels.Lid_Top==='Lid top' && d.total===33.5 && d.website==='') || JSON.stringify({...d,zip:!!d.zip}));
+  await t('The art ZIP is attached and holds only the plates with art, at print size', async()=>{ const z=Buffer.from(d.zip.data,'base64'), s=z.toString('latin1');
+    const readme=s.slice(s.indexOf('3-Bay Case skins')), mine=readme.match(/your art/g)||[];
+    return (z.slice(0,2).toString()==='PK' && d.zip.name==='3Bay_Case_Skins_600ppi.zip' && mine.length===1 && !/sample art/.test(readme) && /^Lid_Top/m.test(readme)) || `${d.zip.name} ${readme.slice(0,300)}`; });
+  await t('Notes are cleared after sending; Done closes the form', async()=>{ await p.click('#orderClose'); await p.waitForTimeout(100);
+    return (!(await p.evaluate(()=>document.getElementById('orderDlg').open)) && (await p.inputValue('[name=notes]'))==='') || 'still open'; });
+  await t('An error from the sheet is shown in the form', async()=>{ reply={ok:false,error:'Please check your email address.'}; await p.click('#orderBtn'); await p.click('#orderSend');
+    await p.waitForSelector('#orderStatus.err',{timeout:30000}); return /check your email/.test(await p.textContent('#orderStatus')) || await p.textContent('#orderStatus'); });
+  await t('No connection is explained, and the form can be sent again', async()=>{ fail=true; await p.click('#orderSend'); await p.waitForFunction(()=>/reach the order service/.test(document.getElementById('orderStatus').textContent),null,{timeout:30000});
+    return (await p.isEnabled('#orderSend')) || 'send stays disabled'; });
+  await t('No script errors', ()=>errs.length===0 || errs.join(' | '));
+  const pass=res.filter(Boolean).length; console.log(pass+'/'+res.length+' passed'); await b.close(); process.exit(pass===res.length?0:1); })();

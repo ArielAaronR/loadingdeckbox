@@ -112,6 +112,22 @@ input[type=color]:disabled{opacity:.45;cursor:default}
 .price .amt{font:12.5px var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .price-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:7px;margin-top:2px;font-weight:600}
 #priceTotal{font:600 19px var(--f-mono);font-variant-numeric:tabular-nums}
+#orderBtn{justify-content:center;margin-top:4px}
+/* Order dialog: sends the order to the owner's Google Sheet (orders/apps-script.gs) */
+.order-dlg{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);border:1px solid var(--line);border-radius:12px;padding:0;background:var(--panel);color:var(--fg);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.order-dlg::backdrop{background:rgba(0,10,20,.55)}
+.order-dlg form,.order-dlg .done{display:flex;flex-direction:column;gap:12px;padding:18px}
+.order-dlg h2{margin:0;font:700 18px var(--f-display);letter-spacing:.02em}
+.order-dlg .done p{margin:0}
+.order-sum{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);display:flex;flex-direction:column;gap:4px}
+.order-sum .price-lines{max-height:none}
+.order-sum .amt{font:12.5px var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ofield{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.ofield input,.ofield textarea{font:14px var(--f-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+.ofield input:focus-visible,.ofield textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.order-trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.order-dlg .status:empty{display:none}
+.order-dlg .status.err{color:#d9534f}
 .upload-card{display:flex;flex-direction:column;gap:10px;align-items:flex-start;border:1px dashed var(--line);border-radius:8px;padding:14px;background:var(--bg)}
 .upload-card p{margin:0}
 .model-name{font:500 12.5px var(--f-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:55%}
@@ -145,6 +161,7 @@ textarea:focus-visible,select:focus-visible,.ibtn:focus-visible,.lname:focus-vis
 label.btn{position:relative}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:900px){
+  .ofield input,.ofield textarea{font-size:16px}   /* iOS zooms into smaller fields */
   .app{flex-direction:column;height:auto}
   .stage{flex:none;height:58vh}
   .side,.side.skins,.side.edit{width:auto;border-top:1px solid var(--line)}
@@ -246,10 +263,12 @@ label.btn{position:relative}
       <ul class="price-lines">
         <li><span id="priceBox">Box</span><span class="amt" id="priceBoxAmt">$30</span></li>
         <li><label class="check"><input type="checkbox" id="springOn"> Spring add-on</label><span class="amt" id="priceSpringAmt">+$5</span></li>
+        <li><label class="check"><input type="checkbox" id="divPrice"> Lid divider</label><span class="amt" id="priceDivAmt">Free</span></li>
       </ul>
       <ul class="price-lines" id="priceLines"></ul>
       <div class="price-total"><span>Total</span><b id="priceTotal" aria-live="polite">$30</b></div>
       <p class="hint" id="priceHint"></p>
+      <button type="button" class="btn primary" id="orderBtn" hidden>Order this case</button>
     </div>
   </aside>
 
@@ -410,6 +429,8 @@ const PRICING={ box:30, spring:5, plates:{
           End_Skin_01:0.5, End_Skin_03:0.5, Inner_End_01:0.5, Inner_End_03:0.5, Lid_Inner_01:0.5, Lid_Inner_03:0.5 },
   plain:{ Lid_Top:3.5, Lid_Liner:2.5, Base_Back_Plate:1.5, Insert_Plate:1.5, Base_Front_Plate:1, Lid_Front_Plate:1,
           End_Skin_01:1, End_Skin_03:1, Lid_End_01:0.5, Lid_End_03:0.5, Lid_Inner_01:0.5, Lid_Inner_03:0.5 } } };
+// The shop's Google Apps Script web app (orders/SETUP.md). Empty = no Order button.
+const ORDER_URL='';
 let springOn=false; try{ springOn=localStorage.getItem('loadingdeck:spring:v1')==='on'; }catch(e){}
 const money=n=>'$'+(Number.isInteger(n)?n:n.toFixed(2));
 function priceQuote(){
@@ -417,7 +438,7 @@ function priceQuote(){
   const plates=list.filter(hasArt).map(s=>({id:s.id, label:s.label, price:P[s.id]??0})).sort((a,b)=>b.price-a.price);
   const colour=document.querySelector('[data-fil][aria-pressed="true"]')?.textContent.trim()||'White';
   const total=PRICING.box+(springOn?PRICING.spring:0)+plates.reduce((t,x)=>t+x.price,0);
-  return { version:variant==='plain'?'Rectangle':'Strap loops', colour, spring:springOn, plates, of:list.length, total };
+  return { variant, version:variant==='plain'?'Rectangle':'Strap loops', colour, spring:springOn, divider:divOn, plates, of:list.length, total };
 }
 function renderPrice(){
   const q=priceQuote(), L=$('priceLines'); if (!L) return;
@@ -672,7 +693,7 @@ function dividerFootprint(ctx,s,k,ox,oy){
 }
 function syncDivider(){
   const liner=current==='Lid_Liner' && mode==='case';
-  $('divBtn').setAttribute('aria-pressed',divOn); $('divOn').checked=divOn;
+  $('divBtn').setAttribute('aria-pressed',divOn); $('divOn').checked=divOn; $('divPrice').checked=divOn; $('priceDivAmt').style.opacity=divOn?1:.45; priceSoon?.();
   $('divRow').hidden=!liner; $('divHint').hidden=!liner || !divOn;
 }
 function setDivider(on, quiet=false){
@@ -686,6 +707,7 @@ function setDivider(on, quiet=false){
 }
 $('divBtn').onclick=()=>setDivider(!divOn);
 $('divOn').onchange=e=>setDivider(e.target.checked);
+$('divPrice').onchange=e=>setDivider(e.target.checked);
 
 /* ---------- controls ---------- */
 function rotatedSize(L){ const a=L.rot*Math.PI/180, w=L.img.width, h=L.img.height;
@@ -1085,6 +1107,45 @@ $('xAll').onclick=async()=>{ if(!downloads) return; const btns=[$('xOne'),$('xAl
   try{ const list=visibleSurfaces(); if (!list.length) throw {code:'empty'};
     const zip=await buildSkinsZip(list,$('xClip').checked); const zn=zipName(); await downloads.save({filename:zn,data:zip}); status('Saved '+zn+'.');
   }catch(e){saveErr(e);} finally{ btns.forEach(b=>b.disabled=false); } };
+
+/* ---------- order: name, email, notes + the art as a ZIP, sent to the shop's Google Sheet ---------- */
+const ORDER_MAX_MB=35;   // what orders/apps-script.gs accepts
+function orderLines(){ const q=priceQuote(), L=$('orderLines'); L.replaceChildren();
+  const li=(cls,a,b)=>{ const e=document.createElement('li'); if (cls) e.className=cls; const x=document.createElement('span'); x.textContent=a; const y=document.createElement('span'); y.className='amt'; y.textContent=b; e.append(x,y); L.append(e); };
+  li('',`Box · ${q.version} · ${q.colour}`,money(PRICING.box));
+  li('',q.spring?'Spring add-on':'No spring',q.spring?'+'+money(PRICING.spring):'$0');
+  li('',q.divider?'Lid divider':'No lid divider',q.divider?'Free':'$0');
+  if (!q.plates.length) li('sub','No plates with art (plain box)','$0');
+  for (const x of q.plates) li('sub',x.label,money(x.price));
+  $('orderTotal').textContent=money(q.total);
+  $('orderHint').textContent=(q.plates.length?`Your art for ${q.plates.length} plate${q.plates.length>1?'s':''} is sent with the order at print size. `:'')+`We'll email you to confirm the order and payment.`;
+  return q; }
+const blobB64=b=>new Promise((ok,fail)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=()=>fail(r.error); r.readAsDataURL(b); });
+if (ORDER_URL) $('orderBtn').hidden=false;
+$('orderBtn').onclick=()=>{ orderLines(); const st=$('orderStatus'); st.textContent=''; st.classList.remove('err'); $('orderForm').hidden=false; $('orderDone').hidden=true; $('orderDlg').showModal(); };
+$('orderCancel').onclick=()=>$('orderDlg').close();
+$('orderClose').onclick=()=>$('orderDlg').close();
+$('orderForm').onsubmit=async e=>{ e.preventDefault(); const f=e.currentTarget; if (!f.reportValidity()) return;
+  const st=$('orderStatus'), say=(t,err)=>{ st.textContent=t; st.classList.toggle('err',!!err); }, lock=[...f.querySelectorAll('button,input,textarea')]; lock.forEach(x=>x.disabled=true);
+  try{
+    const q=orderLines(), list=visibleSurfaces().filter(s=>!s.custom && hasArt(s)); let zip=null;
+    if (list.length){ const blob=await buildSkinsZip(list,true,t=>say(t));
+      if (blob.size>ORDER_MAX_MB*1024*1024) throw new Error(`Your art comes to ${Math.round(blob.size/1048576)} MB, over the ${ORDER_MAX_MB} MB limit. Use smaller photos and try again.`);
+      say('Preparing your art…'); zip={name:zipName(), data:await blobB64(blob)}; }
+    say(zip?'Sending your order and art…':'Sending your order…');
+    const v=n=>f.elements[n].value;
+    const body={ name:v('name'), email:v('email'), notes:v('notes'), website:v('website'),
+      variant:q.variant, colour:q.colour, spring:q.spring, divider:q.divider, plates:q.plates.map(x=>x.id), labels:Object.fromEntries(q.plates.map(x=>[x.id,x.label])), total:q.total, zip };
+    let r, res;
+    try{ r=await fetch(ORDER_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}); }   // text/plain: no CORS preflight, which Apps Script can't answer
+    catch(_){ throw new Error("Couldn't reach the order service. Check your connection and try again."); }
+    try{ res=await r.json(); }catch(_){ res=null; }
+    if (!r.ok || !res?.ok) throw new Error(res?.error || `The order could not be sent (${r.status}). Please try again.`);
+    $('orderDoneMsg').textContent=`Order #${res.order} · ${q.version}, ${q.colour}, ${q.spring?'with':'no'} spring, ${q.divider?'with':'no'} lid divider · ${res.total||money(q.total)}. We'll email ${v('email')} to confirm it.`;
+    $('orderForm').hidden=true; $('orderDone').hidden=false; $('orderClose').focus(); f.elements.notes.value='';
+    status(`Order #${res.order} sent.`);
+  }catch(err){ say(err.message||'Something went wrong. Please try again.', true); }
+  finally{ lock.forEach(x=>x.disabled=false); } };
 
 
 /* ---------- UV jig sheets (Rectangle version): every skin's art placed at its pocket on the printed jig ----------
@@ -1554,5 +1615,27 @@ select(current,false);
   if (!seen()) setTimeout(()=>{ if (!ui && !seen()) invite(); }, 900);
 })();
 </script>
+<!-- Order form: sends the order (and the art as a ZIP) to the shop's Google Sheet. Set ORDER_URL in the script to switch it on. -->
+<dialog id="orderDlg" class="order-dlg" aria-labelledby="orderTitle">
+  <form id="orderForm" novalidate>
+    <h2 id="orderTitle">Order this case</h2>
+    <div class="order-sum">
+      <ul class="price-lines" id="orderLines"></ul>
+      <div class="price-total"><span>Total</span><b id="orderTotal"></b></div>
+    </div>
+    <label class="ofield">Name<input name="name" required autocomplete="name" maxlength="120"></label>
+    <label class="ofield">Email<input name="email" type="email" required autocomplete="email" maxlength="200"></label>
+    <label class="ofield">Notes (optional)<textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+    <div class="order-trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <p class="hint" id="orderHint"></p>
+    <div class="status" id="orderStatus" role="status"></div>
+    <div class="row"><button type="button" class="btn" id="orderCancel">Cancel</button><span style="flex:1"></span><button type="submit" class="btn primary" id="orderSend">Send order</button></div>
+  </form>
+  <div class="done" id="orderDone" hidden>
+    <h2>Order sent</h2>
+    <p id="orderDoneMsg"></p>
+    <div class="row"><span style="flex:1"></span><button type="button" class="btn primary" id="orderClose">Done</button></div>
+  </div>
+</dialog>
 </body>
 </html>
