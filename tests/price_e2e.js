@@ -27,6 +27,6 @@ const res=[]; const t=async(n,f)=>{ let r; try{ r=await f(); }catch(e){ r=e.mess
     return ((await total())==='$40' && (await p.textContent('#priceBox')).includes('Rectangle')) || (await total())+' '+(await lines()); });
   await t('Colour shows on the box line', async()=>{ await p.click('[data-fil="#2a2c30"]'); await p.waitForTimeout(150); const bx=await p.textContent('#priceBox'); return bx.includes('Black') || bx; });
   await t('Spring choice remembered after reload', async()=>{ await p.reload(); await load(); return (await p.isChecked('#springOn')) || 'not checked'; });
-  await t('Shipping disclaimer under the total', async()=> /Shipping not included/.test(await p.textContent('#pricePanel')) || 'missing');
+  await t('Pickup / shipping note under the total', async()=> /Pickup in person\. Shipping is extra\./.test(await p.textContent('#pricePanel')) || 'missing');
   await t('No script errors', ()=>errs.length===0 || errs.join(' | '));
   const pass=res.filter(Boolean).length; console.log(pass+'/'+res.length+' passed'); await b.close(); process.exit(pass===res.length?0:1); })();

@@ -117,11 +117,6 @@ input[type=color]:disabled{opacity:.45;cursor:default}
 .order-sum .ship-note{text-align:left;font-weight:500;color:var(--muted)}
 .terms-link{font-size:12px;color:var(--muted);text-align:right;margin:0}
 .terms-link a,.order-terms a{color:inherit;text-decoration:underline;text-underline-offset:2px}
-.addr{display:grid;grid-template-columns:minmax(0,1fr) 92px 104px;gap:8px}
-.addr .wide{grid-column:1/-1}
-.ofield select{font:14px var(--f-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 6px;width:100%}
-.order-dlg fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.order-dlg legend{font-size:12.5px;color:var(--muted);padding:0;margin-bottom:6px}
 .order-terms{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);font-size:12.5px;color:var(--muted)}
 .order-terms b{color:var(--fg);font-weight:600}
 .order-terms ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
@@ -178,9 +173,7 @@ textarea:focus-visible,select:focus-visible,.ibtn:focus-visible,.lname:focus-vis
 label.btn{position:relative}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:900px){
-  .ofield input,.ofield textarea,.ofield select{font-size:16px}   /* iOS zooms into smaller fields */
-  .addr{grid-template-columns:minmax(0,1fr) 1fr}
-  .addr .city{grid-column:1/-1}
+  .ofield input,.ofield textarea{font-size:16px}   /* iOS zooms into smaller fields */
   .app{flex-direction:column;height:auto}
   .stage{flex:none;height:58vh}
   .side,.side.skins,.side.edit{width:auto;border-top:1px solid var(--line)}
@@ -286,7 +279,7 @@ label.btn{position:relative}
       </ul>
       <ul class="price-lines" id="priceLines"></ul>
       <div class="price-total"><span>Total</span><b id="priceTotal" aria-live="polite">$30</b></div>
-      <p class="ship-note">Shipping not included.</p>
+      <p class="ship-note">Pickup in person. Shipping is extra.</p>
       <p class="hint" id="priceHint"></p>
       <button type="button" class="btn primary" id="orderBtn" hidden>Order this case</button>
       <p class="terms-link"><a href="terms.html" target="_blank" rel="noopener">Terms &amp; privacy</a></p>
@@ -1152,10 +1145,8 @@ function orderLines(){ const q=priceQuote(), L=$('orderLines'); L.replaceChildre
   $('orderTotal').textContent=money(q.total);
   const low=lowResPhotos(visibleSurfaces().filter(s=>!s.custom && hasArt(s)));
   $('orderRes').textContent = low.length ? `Heads up: low-resolution photo${low.length>1?'s':''} on ${low.join(', ')} will print blurry. You can still order, or go back and fix ${low.length>1?'them':'it'} first.` : '';
-  $('orderHint').textContent=(q.plates.length?`Your art for ${q.plates.length} plate${q.plates.length>1?'s':''} is sent with the order at print size. `:'')+`We'll email you to confirm the order, shipping and payment.`;
+  $('orderHint').textContent=(q.plates.length?`Your art for ${q.plates.length} plate${q.plates.length>1?'s':''} is sent with the order at print size. `:'')+`We'll email you to confirm the order, pickup and payment.`;
   return q; }
-const US_STATES='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
-$('orderForm').elements.state.append(...US_STATES.map(c=>new Option(c,c)));
 const blobB64=b=>new Promise((ok,fail)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=()=>fail(r.error); r.readAsDataURL(b); });
 if (ORDER_URL) $('orderBtn').hidden=false;
 $('orderBtn').onclick=()=>{ orderLines(); const st=$('orderStatus'); st.textContent=''; st.classList.remove('err'); $('orderForm').hidden=false; $('orderDone').hidden=true; $('orderDlg').showModal(); };
@@ -1171,7 +1162,6 @@ $('orderForm').onsubmit=async e=>{ e.preventDefault(); const f=e.currentTarget; 
     say(zip?'Sending your order and art…':'Sending your order…');
     const v=n=>f.elements[n].value;
     const body={ name:v('name'), email:v('email'), notes:v('notes'), website:v('website'), agreed:f.elements.agree.checked,
-      address:{ line1:v('line1'), line2:v('line2'), city:v('city'), state:v('state'), zip:v('zip') },
       variant:q.variant, colour:q.colour, spring:q.spring, divider:q.divider, plates:q.plates.map(x=>x.id), labels:Object.fromEntries(q.plates.map(x=>[x.id,x.label])), total:q.total, zip };
     let r, res;
     try{ r=await fetch(ORDER_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}); }   // text/plain: no CORS preflight, which Apps Script can't answer
@@ -1659,27 +1649,17 @@ select(current,false);
     <div class="order-sum">
       <ul class="price-lines" id="orderLines"></ul>
       <div class="price-total"><span>Total</span><b id="orderTotal"></b></div>
-      <p class="ship-note" id="orderShip">Shipping not included. We'll add it when we confirm your order.</p>
+      <p class="ship-note" id="orderShip">Pickup in person. Need it shipped? Say so in the notes; shipping is extra.</p>
     </div>
     <label class="ofield">Name<input name="name" required autocomplete="name" maxlength="120"></label>
     <label class="ofield">Email<input name="email" type="email" required autocomplete="email" maxlength="200"></label>
-    <fieldset>
-      <legend>Ship to (US addresses only for now)</legend>
-      <div class="addr">
-        <label class="ofield wide">Street address<input name="line1" required autocomplete="address-line1" maxlength="120"></label>
-        <label class="ofield wide">Apt, suite, unit (optional)<input name="line2" autocomplete="address-line2" maxlength="120"></label>
-        <label class="ofield city">City<input name="city" required autocomplete="address-level2" maxlength="80"></label>
-        <label class="ofield">State<select name="state" required autocomplete="address-level1"><option value="">—</option></select></label>
-        <label class="ofield">ZIP<input name="zip" required autocomplete="postal-code" inputmode="numeric" maxlength="10" pattern="\d{5}(-\d{4})?" title="5-digit ZIP, or ZIP+4"></label>
-      </div>
-    </fieldset>
-    <label class="ofield">Notes (optional)<textarea name="notes" rows="2" maxlength="2000"></textarea></label>
+    <label class="ofield">Notes (optional)<textarea name="notes" rows="3" maxlength="2000"></textarea></label>
     <div class="order-terms" id="orderTerms">
       <b>Before you order</b>
       <ul>
-        <li>We ship to <b>US addresses only</b> for now. Shipping isn't included; we'll add it when we confirm your order.</li>
+        <li>Orders are <b>picked up in person</b>. Need it shipped? Say so in the notes. Shipping (US only) costs extra.</li>
         <li>We'll email you the total. Pay by <b>Venmo or Cash App</b>; printing starts once you've paid.</li>
-        <li>Your case ships in <b>5–10 business days</b> after payment.</li>
+        <li>Your case is ready <b>5–10 business days</b> after payment.</li>
         <li>Cancel free until printing starts. After that we can't refund a custom order, but we reprint damaged or misprinted cases for free.</li>
         <li>You confirm you own or have permission to use the art you send. We may decline designs that infringe someone's rights or are offensive.</li>
         <li>Printed colours can differ slightly from your screen.</li>

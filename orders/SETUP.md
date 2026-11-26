@@ -2,10 +2,11 @@
 
 Orders from the site go to a Google Sheet in your own Google account. Each order:
 
-- adds a row to the **Orders** tab, with a **Status** dropdown (New → Paid → Printing → Shipped, or Cancelled),
+- adds a row to the **Orders** tab, with a **Status** dropdown (New → Paid → Printing → Ready → Done, or Cancelled),
 - saves the customer's art as a ZIP in a Drive folder called **Loading Deck orders**, linked from the row,
 - emails you `[Loading Deck] Order #1001 · Strap loops · $40.50`. Replying to that email goes to the customer.
-- emails the customer a copy of their order and what happens next (from your Gmail, as "Loading Deck"), so replies come to you.
+- emails the customer a copy of their order and what happens next: you'll confirm the total and arrange pickup, shipping
+  only if they ask (from your Gmail, as "Loading Deck", so replies come to you). Note the pickup or address in **Pickup / ship to**.
 
 It's free. Google's daily limit is about 100 notification emails, far more than you'll need.
 
@@ -56,8 +57,9 @@ so a customer can't change the price in their browser. `tests/order_script.js` c
 
 1. Open the sheet → **Extensions → Apps Script**, replace all of `Code.gs` with the new `apps-script.gs`, and press **Save**.
 2. **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy.** The URL stays the same.
-3. If Google asks for permission again, allow it. Newer columns (such as **Ship to** and **Terms agreed**) are added at the
-   end of the Orders tab with the next order.
+3. If Google asks for permission again, allow it.
+4. Choose **setup** in the function list and press **Run** once more. It refreshes the headers and the Status dropdown
+   (new columns such as **Pickup / ship to** and **Terms agreed** are added at the end; existing rows don't move).
 
 ## Using the sheet
 
