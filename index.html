@@ -115,6 +115,21 @@ input[type=color]:disabled{opacity:.45;cursor:default}
 #orderBtn{justify-content:center;margin-top:4px}
 .ship-note{margin:-2px 0 0;font-size:12px;font-weight:600;color:var(--fg);text-align:right}
 .order-sum .ship-note{text-align:left;font-weight:500;color:var(--muted)}
+.terms-link{font-size:12px;color:var(--muted);text-align:right;margin:0}
+.terms-link a,.order-terms a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.addr{display:grid;grid-template-columns:minmax(0,1fr) 92px 104px;gap:8px}
+.addr .wide{grid-column:1/-1}
+.ofield select{font:14px var(--f-body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 6px;width:100%}
+.order-dlg fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.order-dlg legend{font-size:12.5px;color:var(--muted);padding:0;margin-bottom:6px}
+.order-terms{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);font-size:12.5px;color:var(--muted)}
+.order-terms b{color:var(--fg);font-weight:600}
+.order-terms ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.order-dlg .agree{align-items:flex-start;color:var(--fg);font-size:13px}
+.order-dlg .agree input{margin-top:2px}
+.res-warn{margin:0;font-size:12px;border-radius:6px;padding:6px 8px;background:rgba(217,151,30,.14);color:var(--fg);border:1px solid rgba(217,151,30,.45)}
+.res-warn.bad{background:rgba(217,83,79,.12);border-color:rgba(217,83,79,.5)}
+.order-dlg #orderRes:empty{display:none}
 /* Order dialog: sends the order to the owner's Google Sheet (orders/apps-script.gs) */
 .order-dlg{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);border:1px solid var(--line);border-radius:12px;padding:0;background:var(--panel);color:var(--fg);box-shadow:0 18px 50px rgba(0,0,0,.35)}
 .order-dlg::backdrop{background:rgba(0,10,20,.55)}
@@ -163,7 +178,9 @@ textarea:focus-visible,select:focus-visible,.ibtn:focus-visible,.lname:focus-vis
 label.btn{position:relative}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:900px){
-  .ofield input,.ofield textarea{font-size:16px}   /* iOS zooms into smaller fields */
+  .ofield input,.ofield textarea,.ofield select{font-size:16px}   /* iOS zooms into smaller fields */
+  .addr{grid-template-columns:minmax(0,1fr) 1fr}
+  .addr .city{grid-column:1/-1}
   .app{flex-direction:column;height:auto}
   .stage{flex:none;height:58vh}
   .side,.side.skins,.side.edit{width:auto;border-top:1px solid var(--line)}
@@ -272,6 +289,7 @@ label.btn{position:relative}
       <p class="ship-note">Shipping not included.</p>
       <p class="hint" id="priceHint"></p>
       <button type="button" class="btn primary" id="orderBtn" hidden>Order this case</button>
+      <p class="terms-link"><a href="terms.html" target="_blank" rel="noopener">Terms &amp; privacy</a></p>
     </div>
   </aside>
 
@@ -342,6 +360,7 @@ label.btn{position:relative}
               <div class="field full"><label for="fxGrAng">Angle</label><input id="fxGrAng" data-fx="grad.angle" type="range" min="0" max="359" step="1"><output data-out="grad.angle"></output></div>
             </div>
           </div>
+          <p class="res-warn" id="resWarn" role="status" hidden></p>
           <div id="imgProps" class="row lockable" hidden>
             <button type="button" class="btn" id="bFill">Fill</button>
             <button type="button" class="btn" id="bFit">Fit</button>
@@ -719,6 +738,15 @@ function coverScale(s,L){ const [w,h]=rotatedSize(L); return Math.max(s.w/w, s.h
 function fitScale(s,L){ const [w,h]=rotatedSize(L); return Math.min(s.w/w, s.h/h); }
 const sizeBase=(s,L)=> L.type==='image' ? coverScale(s,L) : TEXT_SIZE0;
 const sizeOf=L=> L.type==='image' ? L.sc : L.size;
+/* print resolution of a photo layer at its current size (L.sc = mm per image pixel) */
+const RES_OK=300, RES_LOW=150;
+const photoPpi=L=>Math.round(25.4/L.sc);
+function resWarnSync(L){ const w=$('resWarn'); if (!L || L.type!=='image'){ w.hidden=true; return; }
+  const ppi=photoPpi(L); w.hidden = ppi>=RES_OK; if (w.hidden) return;
+  w.classList.toggle('bad', ppi<RES_LOW);
+  w.textContent = ppi<RES_LOW ? `Low resolution: about ${ppi} ppi at this size, so it will print blurry. Use a larger photo or make this one smaller.`
+                              : `About ${ppi} ppi at this size. It may print a little soft; 300 ppi or more prints sharp.`; }
+const lowResPhotos=list=>list.flatMap(s=>s.st.layers.filter(L=>L.type==='image' && !L.hidden && photoPpi(L)<RES_LOW).map(L=>`${s.label} (${photoPpi(L)} ppi)`));
 function setSize(L,v){ if (L.type==='image') L.sc=v; else L.size=Math.max(0.8,Math.min(200,v)); }
 function layerName(L){ return L.type==='image' ? (L.name||'Photo') : ((L.text||'').split('\n')[0].slice(0,28) || 'Text'); }
 function renderLayers(){
@@ -754,10 +782,10 @@ function syncControls(){
   $('bgOn').checked=st.bgOn; setVal($('bgCol'),st.bg);
   $('numRow').hidden = s.id!=='Lid_Liner'; syncDivider(); $('numOn').checked=st.numOn; setVal($('numCol'),st.numCol); $('numCol').disabled=!st.numOn;
   renderLayers();
-  $('props').hidden=!L;
+  $('props').hidden=!L; if (!L) resWarnSync(null);
   if (L){
     $('propsTitle').textContent = (L.type==='image'?'Photo · ':'Text · ')+layerName(L);
-    $('imgProps').hidden = L.type!=='image'; $('textProps').hidden = L.type!=='text';
+    $('imgProps').hidden = L.type!=='image'; $('textProps').hidden = L.type!=='text'; resWarnSync(L);
     const z=Math.log2(sizeOf(L)/sizeBase(s,L)); $('zoom').value=z; $('zoomOut').textContent = L.type==='image' ? Math.round(Math.pow(2,z)*100)+'%' : L.size.toFixed(1)+' mm';
     $('rot').value=L.rot; $('rotOut').textContent=Math.round(L.rot)+'°';
     $('opac').value=L.opacity??1; $('opacOut').textContent=Math.round((L.opacity??1)*100)+'%';
@@ -913,6 +941,7 @@ $('bRot').onclick=withSel((s,L)=>{ L.rot=((Math.round(L.rot/90)*90+90+180)%360)-
 $('bDup').onclick=withSel((s,L)=>{ const c={...L,id:newId(),cx:L.cx+3,cy:L.cy-3,locked:false}; if (L.fx) c.fx=structuredClone(L.fx); s.st.layers.splice(s.st.layers.indexOf(L)+1,0,c); s.st.sel=c.id; });
 $('bClear').onclick=()=>{ const L=selLayer(); if (L && !L.locked) deleteLayer(L); };
 $('zoom').oninput=e=>{ const s=S[current], L=selLayer(s); if(!L) return; if (L.locked) return; setSize(L, sizeBase(s,L)*Math.pow(2,+e.target.value));
+$('zoom').addEventListener('input',()=>resWarnSync(selLayer()));
   $('zoomOut').textContent = L.type==='image' ? Math.round(Math.pow(2,+e.target.value)*100)+'%' : L.size.toFixed(1)+' mm'; changedFast(); };
 $('rot').oninput=e=>{ const L=selLayer(); if(!L) return; if (L.locked) return; L.rot=+e.target.value; $('rotOut').textContent=Math.round(L.rot)+'°'; changedFast(); };
 $('opac').oninput=e=>{ const L=selLayer(); if(!L) return; if (L.locked) return; L.opacity=+e.target.value; $('opacOut').textContent=Math.round(L.opacity*100)+'%'; changedFast(); };
@@ -1121,8 +1150,12 @@ function orderLines(){ const q=priceQuote(), L=$('orderLines'); L.replaceChildre
   if (!q.plates.length) li('sub','No plates with art (plain box)','$0');
   for (const x of q.plates) li('sub',x.label,money(x.price));
   $('orderTotal').textContent=money(q.total);
+  const low=lowResPhotos(visibleSurfaces().filter(s=>!s.custom && hasArt(s)));
+  $('orderRes').textContent = low.length ? `Heads up: low-resolution photo${low.length>1?'s':''} on ${low.join(', ')} will print blurry. You can still order, or go back and fix ${low.length>1?'them':'it'} first.` : '';
   $('orderHint').textContent=(q.plates.length?`Your art for ${q.plates.length} plate${q.plates.length>1?'s':''} is sent with the order at print size. `:'')+`We'll email you to confirm the order, shipping and payment.`;
   return q; }
+const US_STATES='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
+$('orderForm').elements.state.append(...US_STATES.map(c=>new Option(c,c)));
 const blobB64=b=>new Promise((ok,fail)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=()=>fail(r.error); r.readAsDataURL(b); });
 if (ORDER_URL) $('orderBtn').hidden=false;
 $('orderBtn').onclick=()=>{ orderLines(); const st=$('orderStatus'); st.textContent=''; st.classList.remove('err'); $('orderForm').hidden=false; $('orderDone').hidden=true; $('orderDlg').showModal(); };
@@ -1137,15 +1170,16 @@ $('orderForm').onsubmit=async e=>{ e.preventDefault(); const f=e.currentTarget; 
       say('Preparing your art…'); zip={name:zipName(), data:await blobB64(blob)}; }
     say(zip?'Sending your order and art…':'Sending your order…');
     const v=n=>f.elements[n].value;
-    const body={ name:v('name'), email:v('email'), notes:v('notes'), website:v('website'),
+    const body={ name:v('name'), email:v('email'), notes:v('notes'), website:v('website'), agreed:f.elements.agree.checked,
+      address:{ line1:v('line1'), line2:v('line2'), city:v('city'), state:v('state'), zip:v('zip') },
       variant:q.variant, colour:q.colour, spring:q.spring, divider:q.divider, plates:q.plates.map(x=>x.id), labels:Object.fromEntries(q.plates.map(x=>[x.id,x.label])), total:q.total, zip };
     let r, res;
     try{ r=await fetch(ORDER_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}); }   // text/plain: no CORS preflight, which Apps Script can't answer
     catch(_){ throw new Error("Couldn't reach the order service. Check your connection and try again."); }
     try{ res=await r.json(); }catch(_){ res=null; }
     if (!r.ok || !res?.ok) throw new Error(res?.error || `The order could not be sent (${r.status}). Please try again.`);
-    $('orderDoneMsg').textContent=`Order #${res.order} · ${q.version}, ${q.colour}, ${q.spring?'with':'no'} spring, ${q.divider?'with':'no'} lid divider · ${res.total||money(q.total)}. We'll email ${v('email')} to confirm it.`;
-    $('orderForm').hidden=true; $('orderDone').hidden=false; $('orderClose').focus(); f.elements.notes.value='';
+    $('orderDoneMsg').textContent=`Order #${res.order} · ${q.version}, ${q.colour}, ${q.spring?'with':'no'} spring, ${q.divider?'with':'no'} lid divider · ${res.total||money(q.total)}. ${res.confirmed?`We've emailed a copy to ${v('email')}, and we'll email again with the total and payment details.`:`We'll email ${v('email')} with the total and payment details.`}`;
+    $('orderForm').hidden=true; $('orderDone').hidden=false; $('orderClose').focus(); f.elements.notes.value=''; f.elements.agree.checked=false;
     status(`Order #${res.order} sent.`);
   }catch(err){ say(err.message||'Something went wrong. Please try again.', true); }
   finally{ lock.forEach(x=>x.disabled=false); } };
@@ -1629,7 +1663,30 @@ select(current,false);
     </div>
     <label class="ofield">Name<input name="name" required autocomplete="name" maxlength="120"></label>
     <label class="ofield">Email<input name="email" type="email" required autocomplete="email" maxlength="200"></label>
-    <label class="ofield">Notes (optional)<textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+    <fieldset>
+      <legend>Ship to (US addresses only for now)</legend>
+      <div class="addr">
+        <label class="ofield wide">Street address<input name="line1" required autocomplete="address-line1" maxlength="120"></label>
+        <label class="ofield wide">Apt, suite, unit (optional)<input name="line2" autocomplete="address-line2" maxlength="120"></label>
+        <label class="ofield city">City<input name="city" required autocomplete="address-level2" maxlength="80"></label>
+        <label class="ofield">State<select name="state" required autocomplete="address-level1"><option value="">—</option></select></label>
+        <label class="ofield">ZIP<input name="zip" required autocomplete="postal-code" inputmode="numeric" maxlength="10" pattern="\d{5}(-\d{4})?" title="5-digit ZIP, or ZIP+4"></label>
+      </div>
+    </fieldset>
+    <label class="ofield">Notes (optional)<textarea name="notes" rows="2" maxlength="2000"></textarea></label>
+    <div class="order-terms" id="orderTerms">
+      <b>Before you order</b>
+      <ul>
+        <li>We ship to <b>US addresses only</b> for now. Shipping isn't included; we'll add it when we confirm your order.</li>
+        <li>We'll email you the total. Pay by <b>Venmo or Cash App</b>; printing starts once you've paid.</li>
+        <li>Your case ships in <b>5–10 business days</b> after payment.</li>
+        <li>Cancel free until printing starts. After that we can't refund a custom order, but we reprint damaged or misprinted cases for free.</li>
+        <li>You confirm you own or have permission to use the art you send. We may decline designs that infringe someone's rights or are offensive.</li>
+        <li>Printed colours can differ slightly from your screen.</li>
+      </ul>
+    </div>
+    <p class="hint" id="orderRes"></p>
+    <label class="check agree"><input type="checkbox" name="agree" required> <span>I agree to these terms and the <a href="terms.html" target="_blank" rel="noopener">terms &amp; privacy</a> page.</span></label>
     <div class="order-trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
     <p class="hint" id="orderHint"></p>
     <div class="status" id="orderStatus" role="status"></div>

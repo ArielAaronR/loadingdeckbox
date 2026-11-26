@@ -76,7 +76,12 @@ If you change prices, change `PRICING` in `orders/apps-script.gs` too (`tests/or
 Sending it uploads the customer's art as a 600 ppi ZIP (only the plates with art, up to 35 MB) to a Google Apps
 Script in the shop's own Google account. That script adds a row to an **Orders** sheet (box, colour, spring, lid divider, plates, total) with a Status dropdown,
 saves the ZIP to Drive, and emails the owner `[Loading Deck] Order #1001 · …`. The button stays hidden until
-`ORDER_URL` (next to `PRICING`) is set. Setup steps: [`orders/SETUP.md`](orders/SETUP.md). No email address
+`ORDER_URL` (next to `PRICING`) is set. The form also takes a US shipping address and needs the customer to tick
+"I agree" to the order terms (US only, shipping extra, Venmo/Cash App, ships 5–10 business days after payment,
+free cancellation until printing). The customer gets a copy of their order by email. Low-resolution photos are
+flagged in the editor and in the form. The full terms and privacy notice are in `terms.html`; if a policy changes,
+update `terms.html`, the "Before you order" box in `index.html` and the customer email in `orders/apps-script.gs`
+(`tests/order_script.js` checks they agree). Setup steps: [`orders/SETUP.md`](orders/SETUP.md). No email address
 is stored in this repo.
 
 ## Feature flags
@@ -111,7 +116,7 @@ of the app in a few short steps. Their choice is remembered in the browser (`loc
 cd tests
 npm install
 npm run setup     # installs Chromium for Playwright + makes the test photos
-npm test          # 38 core + 18 layer + 12 case-version + 4 model-protection + 9 price + 12 order-script + 12 order-form + 14 divider + 11 jig-sheet + 4 hosted-download + 15 "Your model" + 13 tour checks
+npm test          # 38 core + 18 layer + 12 case-version + 4 model-protection + 9 price + 19 order-script + 18 order-form + 14 divider + 11 jig-sheet + 4 hosted-download + 15 "Your model" + 13 tour checks
 ```
 
 The tests serve `../index.html` and route the CDN libraries to the local npm copies, so they run offline.

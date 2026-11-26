@@ -4,7 +4,8 @@
    Each order from the site:
      1. saves the customer's artwork ZIP to the "Loading Deck orders" folder in your Google Drive,
      2. adds a row to the "Orders" tab (Status starts at "New"; change it from the dropdown),
-     3. emails you "[Loading Deck] Order #1001 · …" — to the Google account that owns this script.
+     3. emails you "[Loading Deck] Order #1001 · …" — to the Google account that owns this script,
+     4. emails the customer a copy of their order with what happens next.
    Nothing here holds your email address; Google fills it in when the script runs. */
 
 const SHEET = 'Orders';
@@ -12,7 +13,7 @@ const FOLDER = 'Loading Deck orders';
 const FIRST_ORDER = 1001;
 const MAX_ZIP_MB = 35;              // Google takes about 50 MB per request; the ZIP grows by a third when sent
 
-const HEAD = ['Date', 'Order #', 'Status', 'Name', 'Email', 'Box', 'Colour', 'Spring', 'Divider', 'Plates', 'Total', 'Artwork', 'Notes'];
+const HEAD = ['Date', 'Order #', 'Status', 'Name', 'Email', 'Box', 'Colour', 'Spring', 'Divider', 'Plates', 'Total', 'Artwork', 'Notes', 'Ship to', 'Terms agreed'];   // new columns go at the end so older sheets stay lined up
 const STATUSES = ['New', 'Paid', 'Printing', 'Shipped', 'Cancelled'];
 const STATUS_COLOURS = { New: '#fff2cc', Paid: '#d9ead3', Printing: '#cfe2f3', Shipped: '#d9d9d9', Cancelled: '#f4cccc' };
 
@@ -25,6 +26,7 @@ const PRICING = { box: 30, spring: 5, plates: {
            End_Skin_01: 1, End_Skin_03: 1, Lid_End_01: 0.5, Lid_End_03: 0.5, Lid_Inner_01: 0.5, Lid_Inner_03: 0.5 } } };
 const VERSIONS = { loops: 'Strap loops', plain: 'Rectangle' };
 const COLOURS = ['White', 'Black'];
+const US_STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
 
 /* Run this once from the editor (select "setup", press Run) to create the tab and folder and grant permissions. */
 function setup() {
@@ -43,6 +45,13 @@ function doPost(e) {
     const name = text_(d.name, 120), email = text_(d.email, 200), notes = text_(d.notes, 2000);
     if (!name) return out_({ ok: false, error: 'Please add your name.' });
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return out_({ ok: false, error: 'Please check your email address.' });
+    const a = d.address || {};
+    const addr = { line1: text_(a.line1, 120), line2: text_(a.line2, 120), city: text_(a.city, 80), state: text_(a.state, 2).toUpperCase(), zip: text_(a.zip, 10) };
+    if (!addr.line1 || !addr.city) return out_({ ok: false, error: 'Please add your street address and city.' });
+    if (US_STATES.indexOf(addr.state) < 0) return out_({ ok: false, error: 'Please choose your state. We ship to US addresses only for now.' });
+    if (!/^\d{5}(-\d{4})?$/.test(addr.zip)) return out_({ ok: false, error: 'Please check your ZIP code.' });
+    if (d.agreed !== true) return out_({ ok: false, error: 'Please tick the box to agree to the order terms.' });
+    const shipTo = [addr.line1, addr.line2, addr.city + ', ' + addr.state + ' ' + addr.zip].filter(String).join(', ');
     const variant = PRICING.plates[d.variant] ? d.variant : null;
     if (!variant) return out_({ ok: false, error: 'Unknown case version.' });
     const colour = COLOURS.indexOf(d.colour) >= 0 ? d.colour : 'White';
@@ -75,7 +84,7 @@ function doPost(e) {
     }
 
     const plates = ids.length ? ids.map(function (id) { return text_(labels[id], 40) + ' ' + money_(table[id]); }).join(', ') : 'None (plain box)';
-    const row = [new Date(), num, 'New', name, email, VERSIONS[variant], colour, spring ? 'Yes' : 'No', divider ? 'Yes' : 'No', plates, money_(total), link || 'No art', notes];
+    const row = [new Date(), num, 'New', name, email, VERSIONS[variant], colour, spring ? 'Yes' : 'No', divider ? 'Yes' : 'No', plates, money_(total), link || 'No art', notes, shipTo, 'Yes'];
     sheet_().appendRow(row.map(cell_));
 
     MailApp.sendEmail({
@@ -86,6 +95,7 @@ function doPost(e) {
         'New order #' + num, '',
         'Name:    ' + name,
         'Email:   ' + email + '  (reply to this email to reach them)',
+        'Ship to: ' + shipTo,
         'Box:     ' + VERSIONS[variant] + ', ' + colour,
         'Spring:  ' + (spring ? 'Yes (+' + money_(PRICING.spring) + ')' : 'No'),
         'Divider: ' + (divider ? 'Yes (free)' : 'No'),
@@ -97,7 +107,36 @@ function doPost(e) {
       ].join('\n')
     });
 
-    return out_({ ok: true, order: num, total: money_(total) });
+    // the customer's copy (replies come to you)
+    let confirmed = false;
+    try {
+      MailApp.sendEmail({
+        to: email,
+        name: 'Loading Deck',
+        subject: 'Your Loading Deck order #' + num,
+        body: [
+          'Hi ' + name.split(' ')[0] + ',', '',
+          'Thanks for your order! Here is what you sent:', '',
+          'Order #' + num,
+          'Box:     ' + VERSIONS[variant] + ', ' + colour,
+          'Spring:  ' + (spring ? 'Yes (+' + money_(PRICING.spring) + ')' : 'No'),
+          'Divider: ' + (divider ? 'Yes (free)' : 'No'),
+          'Plates:  ' + plates,
+          'Price:   ' + money_(total) + ' (shipping not included)',
+          'Ship to: ' + shipTo, '',
+          'What happens next:',
+          '1. We check your art and email you the total with shipping.',
+          '2. You pay by Venmo or Cash App. Printing starts once you have paid.',
+          '3. Your case ships 5–10 business days after payment.', '',
+          'Need a change, or want to cancel? Just reply to this email. Cancelling is free until printing starts.',
+          '',
+          '— Loading Deck'
+        ].join('\n')
+      });
+      confirmed = true;
+    } catch (err) { console.error(err); }
+
+    return out_({ ok: true, order: num, total: money_(total), confirmed: confirmed });
   } catch (err) {
     console.error(err);
     return out_({ ok: false, error: 'The order could not be saved. Please try again in a minute.' });
@@ -107,7 +146,11 @@ function doPost(e) {
 function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(SHEET);
-  if (sh) return sh;
+  if (sh) {                                      // a sheet made by an older version: add the newer headers
+    const have = sh.getLastColumn();
+    if (have < HEAD.length) sh.getRange(1, have + 1, 1, HEAD.length - have).setValues([HEAD.slice(have)]).setFontWeight('bold');
+    return sh;
+  }
   sh = ss.insertSheet(SHEET, 0);
   sh.appendRow(HEAD);
   sh.setFrozenRows(1);

@@ -5,6 +5,7 @@ Orders from the site go to a Google Sheet in your own Google account. Each order
 - adds a row to the **Orders** tab, with a **Status** dropdown (New → Paid → Printing → Shipped, or Cancelled),
 - saves the customer's art as a ZIP in a Drive folder called **Loading Deck orders**, linked from the row,
 - emails you `[Loading Deck] Order #1001 · Strap loops · $40.50`. Replying to that email goes to the customer.
+- emails the customer a copy of their order and what happens next (from your Gmail, as "Loading Deck"), so replies come to you.
 
 It's free. Google's daily limit is about 100 notification emails, far more than you'll need.
 
@@ -50,6 +51,13 @@ That keeps the same URL. A *New deployment* gives a new URL, which you'd have to
 
 If you change prices, change `PRICING` in both `index.html` and the script. The script works out the total itself,
 so a customer can't change the price in their browser. `tests/order_script.js` checks that the two price lists match.
+
+## Updating an existing sheet to a newer script
+
+1. Open the sheet → **Extensions → Apps Script**, replace all of `Code.gs` with the new `apps-script.gs`, and press **Save**.
+2. **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy.** The URL stays the same.
+3. If Google asks for permission again, allow it. Newer columns (such as **Ship to** and **Terms agreed**) are added at the
+   end of the Orders tab with the next order.
 
 ## Using the sheet
 
