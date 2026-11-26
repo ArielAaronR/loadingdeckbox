@@ -23,7 +23,7 @@ const URL_='https://script.google.com/macros/s/TEST/exec';
     return (on==='true' && before===after && off && await p.isChecked('#divPrice')) || `${on} ${before} ${after} ${off}`; });
   await t('Order button opens the form with the price summary', async()=>{ await p.click('#orderBtn'); await p.waitForTimeout(150);
     const open=await p.evaluate(()=>document.getElementById('orderDlg').open), tot=await p.textContent('#orderTotal'), lines=await p.textContent('#orderLines');
-    return (open && tot==='$33.50' && /Strap loops · Black/.test(lines) && /Lid top/.test(lines) && /No spring/.test(lines) && /Lid divider\s*Free/.test(lines)) || `${open} ${tot} ${lines}`; });
+    return (open && tot==='$33.50' && /Strap loops · Black/.test(lines) && /Lid top/.test(lines) && /No spring/.test(lines) && /Lid divider\s*Free/.test(lines) && /Shipping not included/.test(await p.textContent('#orderShip'))) || `${open} ${tot} ${lines}`; });
   await t('Name and email are required before anything is sent', async()=>{ await p.click('#orderSend'); await p.waitForTimeout(300); return (posts.length===0 && await p.evaluate(()=>document.getElementById('orderDlg').open)) || 'sent '+posts.length; });
   await t('Spam-trap field is off screen and out of the tab order', async()=> await p.$eval('[name=website]',e=>{ const r=e.getBoundingClientRect(); return r.right<0 && e.tabIndex===-1 && e.closest('[aria-hidden=true]')!==null; }) || 'visible');
   await p.fill('[name=name]','Sam Rivera'); await p.fill('[name=email]','sam@example.test'); await p.fill('[name=notes]','Blue strap please');

@@ -113,6 +113,8 @@ input[type=color]:disabled{opacity:.45;cursor:default}
 .price-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:7px;margin-top:2px;font-weight:600}
 #priceTotal{font:600 19px var(--f-mono);font-variant-numeric:tabular-nums}
 #orderBtn{justify-content:center;margin-top:4px}
+.ship-note{margin:-2px 0 0;font-size:12px;font-weight:600;color:var(--fg);text-align:right}
+.order-sum .ship-note{text-align:left;font-weight:500;color:var(--muted)}
 /* Order dialog: sends the order to the owner's Google Sheet (orders/apps-script.gs) */
 .order-dlg{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);border:1px solid var(--line);border-radius:12px;padding:0;background:var(--panel);color:var(--fg);box-shadow:0 18px 50px rgba(0,0,0,.35)}
 .order-dlg::backdrop{background:rgba(0,10,20,.55)}
@@ -267,6 +269,7 @@ label.btn{position:relative}
       </ul>
       <ul class="price-lines" id="priceLines"></ul>
       <div class="price-total"><span>Total</span><b id="priceTotal" aria-live="polite">$30</b></div>
+      <p class="ship-note">Shipping not included.</p>
       <p class="hint" id="priceHint"></p>
       <button type="button" class="btn primary" id="orderBtn" hidden>Order this case</button>
     </div>
@@ -1118,7 +1121,7 @@ function orderLines(){ const q=priceQuote(), L=$('orderLines'); L.replaceChildre
   if (!q.plates.length) li('sub','No plates with art (plain box)','$0');
   for (const x of q.plates) li('sub',x.label,money(x.price));
   $('orderTotal').textContent=money(q.total);
-  $('orderHint').textContent=(q.plates.length?`Your art for ${q.plates.length} plate${q.plates.length>1?'s':''} is sent with the order at print size. `:'')+`We'll email you to confirm the order and payment.`;
+  $('orderHint').textContent=(q.plates.length?`Your art for ${q.plates.length} plate${q.plates.length>1?'s':''} is sent with the order at print size. `:'')+`We'll email you to confirm the order, shipping and payment.`;
   return q; }
 const blobB64=b=>new Promise((ok,fail)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=()=>fail(r.error); r.readAsDataURL(b); });
 if (ORDER_URL) $('orderBtn').hidden=false;
@@ -1622,6 +1625,7 @@ select(current,false);
     <div class="order-sum">
       <ul class="price-lines" id="orderLines"></ul>
       <div class="price-total"><span>Total</span><b id="orderTotal"></b></div>
+      <p class="ship-note" id="orderShip">Shipping not included. We'll add it when we confirm your order.</p>
     </div>
     <label class="ofield">Name<input name="name" required autocomplete="name" maxlength="120"></label>
     <label class="ofield">Email<input name="email" type="email" required autocomplete="email" maxlength="200"></label>
