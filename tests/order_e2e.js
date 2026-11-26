@@ -7,7 +7,7 @@ const URL_='https://script.google.com/macros/s/TEST/exec';
   let withUrl=false, posts=[], reply={ok:true,order:1001,total:'$38.50'}, fail=false;
   await p.route('**/*',r=>{ const q=r.request(), u=q.url();
     if(u.includes('three@0.160.0/'))return r.fulfill({path:'node_modules/three/'+u.split('three@0.160.0/')[1],contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'}});
-    if(u.startsWith('http://app/')){ let h=fs.readFileSync(W+'index.html','utf8'); if (withUrl) h=h.replace("const ORDER_URL='';",`const ORDER_URL='${URL_}';`); return r.fulfill({body:h,contentType:'text/html'}); }
+    if(u.startsWith('http://app/')){ let h=fs.readFileSync(W+'index.html','utf8'); h=h.replace(/const ORDER_URL='[^']*';/,`const ORDER_URL='${withUrl?URL_:''}';`); return r.fulfill({body:h,contentType:'text/html'}); }
     if(u===URL_){ if (fail) return r.abort(); posts.push({body:q.postData(), type:q.headers()['content-type']}); return r.fulfill({body:JSON.stringify(reply),contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'}}); }
     return r.abort(); });
   const load=async()=>{ await p.goto('http://app/'); await p.waitForFunction(()=>document.getElementById('loading').hidden); await p.waitForTimeout(300); };

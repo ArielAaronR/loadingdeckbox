@@ -430,7 +430,7 @@ const PRICING={ box:30, spring:5, plates:{
   plain:{ Lid_Top:3.5, Lid_Liner:2.5, Base_Back_Plate:1.5, Insert_Plate:1.5, Base_Front_Plate:1, Lid_Front_Plate:1,
           End_Skin_01:1, End_Skin_03:1, Lid_End_01:0.5, Lid_End_03:0.5, Lid_Inner_01:0.5, Lid_Inner_03:0.5 } } };
 // The shop's Google Apps Script web app (orders/SETUP.md). Empty = no Order button.
-const ORDER_URL='';
+const ORDER_URL='https://script.google.com/macros/s/AKfycbwP7lYeKLwYnY29srC230TAUk7N0_nzyQnKNuV7HEzUPE4gxa1S2Q_SjwxskyNTnHGZ-g/exec';
 let springOn=false; try{ springOn=localStorage.getItem('loadingdeck:spring:v1')==='on'; }catch(e){}
 const money=n=>'$'+(Number.isInteger(n)?n:n.toFixed(2));
 function priceQuote(){
