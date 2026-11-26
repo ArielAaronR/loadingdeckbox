@@ -79,3 +79,7 @@ so a customer can't change the price in their browser. `tests/order_script.js` c
 - Use **Data → Create a filter** to show only New or Paid orders.
 - Order numbers start at 1001. The Google Sheets phone app works for checking orders on the go.
 - Junk orders: delete the row (and its ZIP in Drive). The form has a hidden spam trap that drops most bots.
+- Limits: one email address can send at most **3 orders an hour**, and the form takes at most **20 orders a day** in total.
+  Over that, the customer sees "please wait a while" or "please try again tomorrow" and nothing is saved or emailed.
+  This stops anyone using the form to flood your sheet or send lots of emails from your Gmail. To change the limits,
+  edit `MAX_PER_EMAIL_PER_HOUR` and `MAX_PER_DAY` near the top of the script, then deploy a new version.

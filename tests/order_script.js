@@ -4,7 +4,7 @@ const SRC=fs.readFileSync(__dirname+'/../orders/apps-script.gs','utf8'), PAGE=fs
 const res=[]; const t=(n,f)=>{ let r; try{ r=f(); }catch(e){ r=e.stack.split('\n').slice(0,2).join(' '); } const ok=r===true; res.push(ok); console.log((ok?'PASS ':'FAIL ')+n+(ok?'':' — '+r)); };
 
 function google(){
-  const g={ rows:[], files:[], mails:[], props:{}, sheet:null, folders:0, triggers:[], toasts:[] };
+  const g={ rows:[], files:[], mails:[], props:{}, cache:{}, today:'2026-11-26', sheet:null, folders:0, triggers:[], toasts:[] };
   const range={ setFontWeight(){return range;}, setDataValidation(v){ g.validation=v; return range; }, setValues(v){ g.headerAdd=v[0]; return range; } };
   const cells=(row,col,n,m)=>({ getValues:()=>[Array.from({length:m},(_,i)=>g.rows[row-1][col-1+i]??'')], setValue(v){ g.rows[row-1][col-1]=v; } });
   const sheetObj={ getName:()=>'Orders', appendRow(r){ g.rows.push(r); }, getLastColumn:()=>g.lastCol??(g.rows[0]||[]).length, setFrozenRows(){},
@@ -19,7 +19,8 @@ function google(){
     PropertiesService:{ getScriptProperties:()=>({ getProperty:k=>g.props[k]??null, setProperty:(k,v)=>{ g.props[k]=v; } }) },
     LockService:{ getScriptLock:()=>({ waitLock(){}, releaseLock(){} }) },
     ScriptApp:{ getProjectTriggers:()=>g.triggers.map(h=>({ getHandlerFunction:()=>h })), newTrigger:h=>chain({ create(){ g.triggers.push(h); } }) },
-    Utilities:{ formatDate:()=>'3 Dec', base64Decode:s=>[...Buffer.from(s,'base64')], newBlob:(bytes,type,name)=>({bytes,type,name}) },
+    CacheService:{ getScriptCache:()=>({ get:k=>g.cache[k]??null, put:(k,v,ttl)=>{ g.cache[k]=v; g.ttl=ttl; } }) },
+    Utilities:{ formatDate:(d,tz,f)=>f==='yyyy-MM-dd'?g.today:'3 Dec', base64Decode:s=>[...Buffer.from(s,'base64')], newBlob:(bytes,type,name)=>({bytes,type,name}) },
     MailApp:{ sendEmail:m=>g.mails.push(m), getRemainingDailyQuota:()=>100 },
     Session:{ getEffectiveUser:()=>({ getEmail:()=>'owner@example.test' }), getScriptTimeZone:()=>'America/Los_Angeles' },
     ContentService:{ MimeType:{JSON:'json'}, createTextOutput:s=>({ setMimeType(){ return { body:JSON.parse(s) }; } }) },
@@ -68,6 +69,16 @@ t('A sheet made by the older script gets its headers and status list refreshed (
   return (JSON.stringify(h.headerAdd.slice(12))==='["Notes","Pickup / ship to","Terms agreed","Emailed"]' && h.statuses.includes('Ready')) || JSON.stringify(h.headerAdd); });
 t('Over-size art is refused', ()=>{ const x=g.post(order({zip:{name:'a.zip', data:Buffer.alloc(36*1024*1024).toString('base64')}})); return (!x.ok && /35 MB/.test(x.error) && g.rows.length===before+1) || JSON.stringify(x); });
 t('Broken request gets a friendly error', ()=>{ const x=g.ctx.doPost({postData:{contents:'{nope'}}).body; return (!x.ok && /try again/.test(x.error)) || JSON.stringify(x); });
+
+// limits
+const L=google(); L.ctx.setup(); const lim=[1,2,3,4].map(()=>L.post(order({ email:'Rep@Example.test' })));
+t('A 4th order from the same email within an hour is refused (case doesn\'t matter), and nothing is saved or sent', ()=>
+  (lim.slice(0,3).every(x=>x.ok) && !lim[3].ok && /last hour/.test(lim[3].error) && L.rows.length===4 && L.mails.length===6 && L.ttl===3600) || JSON.stringify([lim[3],L.rows.length,L.mails.length]));
+t('Other people can still order; the same person can order again after the hour', ()=>{ const a=L.post(order({ email:'other@example.test' })); L.cache={}; const b=L.post(order({ email:'rep@example.test' }));
+  return (a.ok && b.ok && b.order===1005) || JSON.stringify([a,b]); });
+t('After 20 orders in a day the form says try tomorrow; the count starts again the next day', ()=>{ for (let i=0;i<20;i++){ L.cache={}; L.post(order({ email:'d'+i+'@example.test' })); }
+  const over=L.post(order({ email:'late@example.test' })), saved=L.rows.length-1; L.today='2026-11-27'; const next=L.post(order({ email:'late@example.test' }));
+  return (saved===20 && !over.ok && /tomorrow/.test(over.error) && next.ok) || JSON.stringify([saved,over,next]); });
 
 // status emails
 const s=google(); s.ctx.setup(); s.ctx.setup(); s.post(order()); s.post(order({ name:'Lee', email:'lee@example.test' }));

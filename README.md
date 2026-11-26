@@ -78,7 +78,7 @@ Script in the shop's own Google account. That script adds a row to an **Orders**
 saves the ZIP to Drive, and emails the owner `[Loading Deck] Order #1001 · …`. The button stays hidden until
 `ORDER_URL` (next to `PRICING`) is set. The form needs the customer to tick
 "I agree" to the order terms (pickup in person, US shipping on request at extra cost, Venmo/Cash App, ready 5–10 business days after payment,
-free cancellation until printing). The customer gets a copy of their order by email with the next steps. There's no address on the form; the sheet's **Pickup / ship to** column is for you to fill in. Changing an order's Status to Paid, Ready or Cancelled emails the customer once per status (logged in an **Emailed** column). Low-resolution photos are
+free cancellation until printing). The customer gets a copy of their order by email with the next steps. There's no address on the form; the sheet's **Pickup / ship to** column is for you to fill in. Changing an order's Status to Paid, Ready or Cancelled emails the customer once per status (logged in an **Emailed** column). To stop abuse, the script takes at most 3 orders an hour from one email address and 20 a day in total. Low-resolution photos are
 flagged in the editor and in the form. The full terms and privacy notice are in `terms.html`; if a policy changes,
 update `terms.html`, the "Before you order" box in `index.html` and the customer email in `orders/apps-script.gs`
 (`tests/order_script.js` checks they agree). Setup steps: [`orders/SETUP.md`](orders/SETUP.md). No email address
@@ -116,7 +116,7 @@ of the app in a few short steps. Their choice is remembered in the browser (`loc
 cd tests
 npm install
 npm run setup     # installs Chromium for Playwright + makes the test photos
-npm test          # 38 core + 18 layer + 12 case-version + 4 model-protection + 9 price + 26 order-script + 17 order-form + 14 divider + 11 jig-sheet + 4 hosted-download + 15 "Your model" + 13 tour checks
+npm test          # 38 core + 18 layer + 12 case-version + 4 model-protection + 9 price + 29 order-script + 17 order-form + 14 divider + 11 jig-sheet + 4 hosted-download + 15 "Your model" + 13 tour checks
 ```
 
 The tests serve `../index.html` and route the CDN libraries to the local npm copies, so they run offline.

@@ -14,6 +14,10 @@ const SHEET = 'Orders';
 const FOLDER = 'Loading Deck orders';
 const FIRST_ORDER = 1001;
 const MAX_ZIP_MB = 35;              // Google takes about 50 MB per request; the ZIP grows by a third when sent
+// Limits, so nobody can use the form to flood your sheet or send lots of emails from your Gmail
+// (Google allows about 100 a day). Raise them if real orders ever hit them.
+const MAX_PER_EMAIL_PER_HOUR = 3;   // orders from one email address in an hour
+const MAX_PER_DAY = 20;             // orders in total per day
 
 const HEAD = ['Date', 'Order #', 'Status', 'Name', 'Email', 'Box', 'Colour', 'Spring', 'Divider', 'Plates', 'Total', 'Artwork', 'Notes', 'Pickup / ship to', 'Terms agreed', 'Emailed'];   // new columns go at the end so older sheets stay lined up
 const STATUSES = ['New', 'Paid', 'Printing', 'Ready', 'Done', 'Cancelled'];
@@ -81,6 +85,15 @@ function doPost(e) {
     let num;
     try {
       const props = PropertiesService.getScriptProperties();
+      const cache = CacheService.getScriptCache(), who = 'orders:' + email.toLowerCase();
+      const recent = Number(cache.get(who) || 0);
+      if (recent >= MAX_PER_EMAIL_PER_HOUR) return out_({ ok: false, error: 'You have sent several orders in the last hour. Please wait a while, or reply to your confirmation email to change an order.' });
+      const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      const day = JSON.parse(props.getProperty('ordersToday') || '{}');
+      const count = day.date === today ? day.count : 0;
+      if (count >= MAX_PER_DAY) return out_({ ok: false, error: 'We have had a lot of orders today. Please try again tomorrow.' });
+      props.setProperty('ordersToday', JSON.stringify({ date: today, count: count + 1 }));
+      cache.put(who, String(recent + 1), 3600);
       num = Number(props.getProperty('nextOrder') || FIRST_ORDER);
       props.setProperty('nextOrder', String(num + 1));
     } finally { lock.releaseLock(); }
