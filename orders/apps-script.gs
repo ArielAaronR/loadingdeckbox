@@ -6,6 +6,8 @@
      2. adds a row to the "Orders" tab (Status starts at "New"; change it from the dropdown),
      3. emails you "[Loading Deck] Order #1001 · …" — to the Google account that owns this script,
      4. emails the customer a copy of their order with what happens next.
+   When you change an order's Status to Paid, Ready or Cancelled, the customer gets a short email about it
+   (once per status; the "Emailed" column shows what was sent).
    Nothing here holds your email address; Google fills it in when the script runs. */
 
 const SHEET = 'Orders';
@@ -13,8 +15,21 @@ const FOLDER = 'Loading Deck orders';
 const FIRST_ORDER = 1001;
 const MAX_ZIP_MB = 35;              // Google takes about 50 MB per request; the ZIP grows by a third when sent
 
-const HEAD = ['Date', 'Order #', 'Status', 'Name', 'Email', 'Box', 'Colour', 'Spring', 'Divider', 'Plates', 'Total', 'Artwork', 'Notes', 'Pickup / ship to', 'Terms agreed'];   // new columns go at the end so older sheets stay lined up
+const HEAD = ['Date', 'Order #', 'Status', 'Name', 'Email', 'Box', 'Colour', 'Spring', 'Divider', 'Plates', 'Total', 'Artwork', 'Notes', 'Pickup / ship to', 'Terms agreed', 'Emailed'];   // new columns go at the end so older sheets stay lined up
 const STATUSES = ['New', 'Paid', 'Printing', 'Ready', 'Done', 'Cancelled'];
+const STATUS_EMAILS = {             // the customer is emailed when Status changes to one of these
+  Paid: {
+    subject: function (n) { return 'Loading Deck order #' + n + ': payment received'; },
+    lines: ['Thanks, we have your payment. Printing starts now.',
+            'Your case will be ready 5–10 business days from today. We will email you when it is ready.'] },
+  Ready: {
+    subject: function (n) { return 'Your Loading Deck order #' + n + ' is ready'; },
+    lines: ['Your case is printed and ready!',
+            'Reply to this email to set a pickup time. If we agreed to ship it, we will send it and let you know.'] },
+  Cancelled: {
+    subject: function (n) { return 'Loading Deck order #' + n + ' cancelled'; },
+    lines: ['Your order has been cancelled.',
+            'If you already paid, we will sort out your refund with you by email. Questions? Just reply.'] } };
 const STATUS_COLOURS = { New: '#fff2cc', Paid: '#d9ead3', Printing: '#cfe2f3', Ready: '#d0e0e3', Done: '#d9d9d9', Cancelled: '#f4cccc' };
 
 // Keep in step with PRICING in index.html (a test checks they match). The total is worked out here,
@@ -29,9 +44,9 @@ const COLOURS = ['White', 'Black'];
 
 /* Run this once from the editor (select "setup", press Run) to create the tab and folder and grant permissions. */
 function setup() {
-  format_(sheet_()); folder_();
+  format_(sheet_()); folder_(); statusTrigger_();
   MailApp.getRemainingDailyQuota();
-  return 'Ready: the Orders tab and the "' + FOLDER + '" Drive folder are set up.';
+  return 'Ready: the Orders tab, the "' + FOLDER + '" Drive folder and status emails are set up.';
 }
 
 function doGet() { return out_({ ok: true, service: 'Loading Deck orders' }); }
@@ -77,7 +92,7 @@ function doPost(e) {
     }
 
     const plates = ids.length ? ids.map(function (id) { return text_(labels[id], 40) + ' ' + money_(table[id]); }).join(', ') : 'None (plain box)';
-    const row = [new Date(), num, 'New', name, email, VERSIONS[variant], colour, spring ? 'Yes' : 'No', divider ? 'Yes' : 'No', plates, money_(total), link || 'No art', notes, '', 'Yes'];   // Pickup / ship to: yours to fill in
+    const row = [new Date(), num, 'New', name, email, VERSIONS[variant], colour, spring ? 'Yes' : 'No', divider ? 'Yes' : 'No', plates, money_(total), link || 'No art', notes, '', 'Yes', ''];   // Pickup / ship to: yours to fill in
     sheet_().appendRow(row.map(cell_));
 
     MailApp.sendEmail({
@@ -133,6 +148,41 @@ function doPost(e) {
     console.error(err);
     return out_({ ok: false, error: 'The order could not be saved. Please try again in a minute.' });
   }
+}
+
+/* Runs when you edit the sheet (setup installs the trigger; a plain onEdit isn't allowed to send email).
+   Only a single Status cell changed to Paid, Ready or Cancelled sends anything, and each status is sent once per order,
+   so a pasted or dragged range, or picking the same status again, never emails anyone. */
+function onStatusChange(e) {
+  const r = e && e.range;
+  if (!r || r.getNumRows() !== 1 || r.getNumColumns() !== 1 || r.getColumn() !== 3 || r.getRow() < 2) return;
+  const sh = r.getSheet();
+  if (sh.getName() !== SHEET) return;
+  const status = String(e.value == null ? '' : e.value), mail = STATUS_EMAILS[status];
+  if (!mail) return;
+  const row = r.getRow(), v = sh.getRange(row, 1, 1, HEAD.length).getValues()[0];
+  const num = v[1], name = String(v[3] || '').trim(), email = String(v[4] || '').trim(), log = String(v[HEAD.length - 1] || '');
+  const say = function (msg) { SpreadsheetApp.getActiveSpreadsheet().toast(msg, 'Order #' + num, 8); };
+  if (log.split('; ').some(function (x) { return x.split(' ')[0] === status; })) return say('Already emailed "' + status + '" to this customer, so nothing was sent.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say('No email sent: this row has no valid email address.');
+  try {
+    MailApp.sendEmail({
+      to: email,
+      name: 'Loading Deck',
+      subject: mail.subject(num),
+      body: ['Hi ' + (name.split(' ')[0] || 'there') + ',', ''].concat(mail.lines, ['', '— Loading Deck']).join('\n')
+    });
+  } catch (err) {
+    console.error(err);
+    return say('The email to ' + email + ' could not be sent. Pick another status, then "' + status + '" again to retry.');
+  }
+  sh.getRange(row, HEAD.length).setValue((log ? log + '; ' : '') + status + ' ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'd MMM'));
+  say('Emailed ' + email + ': ' + status + '.');
+}
+
+function statusTrigger_() {
+  const has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'onStatusChange'; });
+  if (!has) ScriptApp.newTrigger('onStatusChange').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onEdit().create();
 }
 
 function sheet_() {

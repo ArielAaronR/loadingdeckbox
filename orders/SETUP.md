@@ -7,6 +7,7 @@ Orders from the site go to a Google Sheet in your own Google account. Each order
 - emails you `[Loading Deck] Order #1001 · Strap loops · $40.50`. Replying to that email goes to the customer.
 - emails the customer a copy of their order and what happens next: you'll confirm the total and arrange pickup, shipping
   only if they ask (from your Gmail, as "Loading Deck", so replies come to you). Note the pickup or address in **Pickup / ship to**.
+- when you change **Status** to **Paid**, **Ready** or **Cancelled**, emails the customer a short update (see below).
 
 It's free. Google's daily limit is about 100 notification emails, far more than you'll need.
 
@@ -21,7 +22,8 @@ It's free. Google's daily limit is about 100 notification emails, far more than 
 1. In the function list at the top (next to **Run**), choose **setup**, then press **Run**.
 2. Google asks for permission. Choose your account, then **Advanced → Go to … (unsafe) → Allow**.
    The "unsafe" warning appears because you wrote the script yourself and Google hasn't reviewed it.
-   It asks for access to this sheet, to create the Drive folder, and to send email as you.
+   It asks for access to this sheet, to create the Drive folder, to send email as you, and to run when you edit the sheet
+   (that's what sends the status emails).
 3. Back in the sheet there's now an **Orders** tab with headers and the status dropdown.
 
 ## 3. Publish it as a web app
@@ -59,11 +61,21 @@ so a customer can't change the price in their browser. `tests/order_script.js` c
 2. **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy.** The URL stays the same.
 3. If Google asks for permission again, allow it.
 4. Choose **setup** in the function list and press **Run** once more. It refreshes the headers and the Status dropdown
-   (new columns such as **Pickup / ship to** and **Terms agreed** are added at the end; existing rows don't move).
+   (new columns such as **Pickup / ship to**, **Terms agreed** and **Emailed** are added at the end; existing rows don't move).
+   It also switches on the status emails.
 
 ## Using the sheet
 
 - Change **Status** from the dropdown as each order moves along. The colours follow it.
+- Three statuses email the customer automatically, from your Gmail as "Loading Deck":
+  - **Paid**: "we have your payment, printing starts now, ready in 5–10 business days".
+  - **Ready**: "your case is ready, reply to set a pickup time".
+  - **Cancelled**: "your order is cancelled; if you paid, we'll sort out your refund by email".
+
+  New, Printing and Done send nothing. Each status is emailed only once per order, and the **Emailed** column shows
+  what went out and when, so picking Ready twice by mistake doesn't send a second email. A message in the corner
+  of the sheet confirms each email. Pasting or dragging several cells never sends anything.
+  To change the wording, edit `STATUS_EMAILS` near the top of the script, then deploy a new version.
 - Use **Data → Create a filter** to show only New or Paid orders.
 - Order numbers start at 1001. The Google Sheets phone app works for checking orders on the go.
 - Junk orders: delete the row (and its ZIP in Drive). The form has a hidden spam trap that drops most bots.

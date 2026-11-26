@@ -4,25 +4,31 @@ const SRC=fs.readFileSync(__dirname+'/../orders/apps-script.gs','utf8'), PAGE=fs
 const res=[]; const t=(n,f)=>{ let r; try{ r=f(); }catch(e){ r=e.stack.split('\n').slice(0,2).join(' '); } const ok=r===true; res.push(ok); console.log((ok?'PASS ':'FAIL ')+n+(ok?'':' — '+r)); };
 
 function google(){
-  const g={ rows:[], files:[], mails:[], props:{}, sheet:null, folders:0 };
+  const g={ rows:[], files:[], mails:[], props:{}, sheet:null, folders:0, triggers:[], toasts:[] };
   const range={ setFontWeight(){return range;}, setDataValidation(v){ g.validation=v; return range; }, setValues(v){ g.headerAdd=v[0]; return range; } };
-  const sheetObj={ appendRow(r){ g.rows.push(r); }, getLastColumn:()=>g.lastCol??(g.rows[0]||[]).length, setFrozenRows(){}, getRange(){ return range; }, setConditionalFormatRules(r){ g.rules=r; } };
+  const cells=(row,col,n,m)=>({ getValues:()=>[Array.from({length:m},(_,i)=>g.rows[row-1][col-1+i]??'')], setValue(v){ g.rows[row-1][col-1]=v; } });
+  const sheetObj={ getName:()=>'Orders', appendRow(r){ g.rows.push(r); }, getLastColumn:()=>g.lastCol??(g.rows[0]||[]).length, setFrozenRows(){},
+    getRange(a,b,c,d){ return typeof a==='number' && !(a===1 && c===1 && d>1) ? cells(a,b,c||1,d||1) : range; }, setConditionalFormatRules(r){ g.rules=r; } };
   const chain=o=>new Proxy(o,{ get:(x,k)=>k in x?x[k]:()=>chain(x) });
   g.ctx={
-    SpreadsheetApp:{ sheetObj, getActiveSpreadsheet:()=>({ getSheetByName:()=>g.sheet, insertSheet:()=>(g.sheet=sheetObj), getUrl:()=>'https://docs.google.com/spreadsheets/d/SHEET' }),
+    SpreadsheetApp:{ sheetObj, getActiveSpreadsheet:()=>({ getSheetByName:()=>g.sheet, insertSheet:()=>(g.sheet=sheetObj), getUrl:()=>'https://docs.google.com/spreadsheets/d/SHEET', toast:m=>g.toasts.push(m) }),
       newDataValidation:()=>chain({ requireValueInList(l){ g.statuses=l; return this; }, build(){ return 'dv'; } }),
       newConditionalFormatRule:()=>chain({ build(){ return 'rule'; } }) },
     DriveApp:{ createFolder:()=>{ g.folders++; return { getId:()=>'F1', createFile:b=>{ g.files.push(b); return { getUrl:()=>'https://drive.google.com/file/d/'+g.files.length }; } }; },
       getFolderById:()=>({ createFile:b=>{ g.files.push(b); return { getUrl:()=>'https://drive.google.com/file/d/'+g.files.length }; } }) },
     PropertiesService:{ getScriptProperties:()=>({ getProperty:k=>g.props[k]??null, setProperty:(k,v)=>{ g.props[k]=v; } }) },
     LockService:{ getScriptLock:()=>({ waitLock(){}, releaseLock(){} }) },
-    Utilities:{ base64Decode:s=>[...Buffer.from(s,'base64')], newBlob:(bytes,type,name)=>({bytes,type,name}) },
+    ScriptApp:{ getProjectTriggers:()=>g.triggers.map(h=>({ getHandlerFunction:()=>h })), newTrigger:h=>chain({ create(){ g.triggers.push(h); } }) },
+    Utilities:{ formatDate:()=>'3 Dec', base64Decode:s=>[...Buffer.from(s,'base64')], newBlob:(bytes,type,name)=>({bytes,type,name}) },
     MailApp:{ sendEmail:m=>g.mails.push(m), getRemainingDailyQuota:()=>100 },
-    Session:{ getEffectiveUser:()=>({ getEmail:()=>'owner@example.test' }) },
+    Session:{ getEffectiveUser:()=>({ getEmail:()=>'owner@example.test' }), getScriptTimeZone:()=>'America/Los_Angeles' },
     ContentService:{ MimeType:{JSON:'json'}, createTextOutput:s=>({ setMimeType(){ return { body:JSON.parse(s) }; } }) },
     console:{ error(){} }, JSON, Date, Number, String, Array, Object, Buffer };
   vm.createContext(g.ctx); vm.runInContext(SRC,g.ctx);
   g.post=d=>g.ctx.doPost({postData:{contents:JSON.stringify(d)}}).body;
+  // you changing a Status cell in the sheet (row is 1-based, like Sheets)
+  g.edit=(row,value,o={})=>{ if (g.rows[row-1]) g.rows[row-1][2]=value; g.ctx.onStatusChange({ value, range:{ getRow:()=>row, getColumn:()=>o.col||3, getNumRows:()=>o.rows||1, getNumColumns:()=>1,
+    getSheet:()=>o.sheet?{...sheetObj, getName:()=>o.sheet}:sheetObj } }); };
   return g;
 }
 const order=x=>Object.assign({ name:'Sam Rivera', email:'sam@example.test', notes:'', website:'', variant:'loops', colour:'Black', spring:true, divider:true,
@@ -59,7 +65,32 @@ t('Orders without agreeing to the terms are refused', ()=>{ const x=g.post(order
 t('A failed customer email still saves the order (confirmed: false)', ()=>{ const send=g.ctx.MailApp.sendEmail; g.ctx.MailApp.sendEmail=m=>{ if (m.to!=='owner@example.test') throw new Error('quota'); send(m); };
   const x=g.post(order()); g.ctx.MailApp.sendEmail=send; return (x.ok && x.confirmed===false && g.rows.length===before+1) || JSON.stringify(x); });
 t('A sheet made by the older script gets its headers and status list refreshed (columns unchanged)', ()=>{ const h=google(); h.ctx.setup(); h.headerAdd=null; h.statuses=null; h.lastCol=13; h.post(order());
-  return (JSON.stringify(h.headerAdd.slice(12))==='["Notes","Pickup / ship to","Terms agreed"]' && h.statuses.includes('Ready')) || JSON.stringify(h.headerAdd); });
+  return (JSON.stringify(h.headerAdd.slice(12))==='["Notes","Pickup / ship to","Terms agreed","Emailed"]' && h.statuses.includes('Ready')) || JSON.stringify(h.headerAdd); });
 t('Over-size art is refused', ()=>{ const x=g.post(order({zip:{name:'a.zip', data:Buffer.alloc(36*1024*1024).toString('base64')}})); return (!x.ok && /35 MB/.test(x.error) && g.rows.length===before+1) || JSON.stringify(x); });
 t('Broken request gets a friendly error', ()=>{ const x=g.ctx.doPost({postData:{contents:'{nope'}}).body; return (!x.ok && /try again/.test(x.error)) || JSON.stringify(x); });
+
+// status emails
+const s=google(); s.ctx.setup(); s.ctx.setup(); s.post(order()); s.post(order({ name:'Lee', email:'lee@example.test' }));
+const sent=()=>s.mails.filter(m=>m.to!=='owner@example.test').slice(2);   // after the two order confirmations
+t('setup installs the status-email trigger once (running setup again adds no copy)', ()=> JSON.stringify(s.triggers)==='["onStatusChange"]' || JSON.stringify(s.triggers));
+s.edit(2,'Paid');
+t('Paid → the customer is emailed (printing starts, 5–10 business days) and the Emailed column logs it', ()=>{ const m=sent()[0], row=s.rows[1];
+  return (sent().length===1 && m.to==='sam@example.test' && m.name==='Loading Deck' && m.subject==='Loading Deck order #1001: payment received' && /^Hi Sam,/.test(m.body)
+    && /Printing starts now/.test(m.body) && /5–10 business days/.test(m.body) && row[15]==='Paid 3 Dec' && s.rows[0][15]==='Emailed' && /Emailed sam@example\.test/.test(s.toasts.at(-1))) || JSON.stringify([m,row[15],s.toasts]); });
+s.edit(2,'Printing'); s.edit(2,'Paid');
+t('Printing sends nothing; choosing Paid again does not email twice', ()=> (sent().length===1 && /Already emailed/.test(s.toasts.at(-1))) || JSON.stringify(sent()));
+s.edit(2,'Ready');
+t('Ready → "ready, reply to set a pickup time"; the log keeps both', ()=>{ const m=sent()[1];
+  return (sent().length===2 && m.subject==='Your Loading Deck order #1001 is ready' && /set a pickup time/.test(m.body) && s.rows[1][15]==='Paid 3 Dec; Ready 3 Dec') || JSON.stringify([m,s.rows[1][15]]); });
+s.edit(2,'Done'); s.edit(2,'New');
+s.edit(3,'Cancelled',{rows:2}); s.edit(3,'Cancelled',{col:13}); s.edit(3,'Cancelled',{sheet:'Sheet2'}); s.edit(1,'Cancelled');
+t('Done/New, a pasted range, another column, another tab and the header row send nothing', ()=> sent().length===2 || JSON.stringify(sent().slice(2)));
+s.edit(3,'Cancelled');
+t('Cancelled → the customer is told, with the refund handled by email', ()=>{ const m=sent()[2];
+  return (sent().length===3 && m.to==='lee@example.test' && m.subject==='Loading Deck order #1002 cancelled' && /^Hi Lee,/.test(m.body) && /refund/.test(m.body)) || JSON.stringify(m); });
+t('A row without a valid email sends nothing and says why', ()=>{ s.rows[2][4]='nope'; s.rows[2][15]=''; s.edit(3,'Paid'); return (sent().length===3 && /no valid email/.test(s.toasts.at(-1))) || JSON.stringify(s.toasts); });
+t('If the email fails it is not logged, so picking the status again retries', ()=>{ s.rows[2][4]='lee@example.test'; const send=s.ctx.MailApp.sendEmail; s.ctx.MailApp.sendEmail=()=>{ throw new Error('quota'); };
+  s.edit(3,'Ready'); s.ctx.MailApp.sendEmail=send; const failed=s.rows[2][15]==='' && /could not be sent/.test(s.toasts.at(-1)); s.edit(3,'Ready');
+  return (failed && sent().length===4 && s.rows[2][15]==='Ready 3 Dec') || JSON.stringify([s.rows[2][15],s.toasts.slice(-2)]); });
+
 const pass=res.filter(Boolean).length; console.log(pass+'/'+res.length+' passed'); process.exit(pass===res.length?0:1);
