@@ -33,10 +33,12 @@ To self-host these instead (no third-party requests), download the same versions
 ## Case versions
 
 The studio has a **Strap loops / Rectangle** switch (top right, next to the colour).
-- **Strap loops (v33)**: bevelled end caps with strap bars; end skins go around the bars.
+- **Strap loops (v33, swap lid)**: bevelled end caps with strap bars; end skins go around the bars. The lid top is a
+  separate 172.8 × 59 mm plate that clips onto the lid (6 snap clips), so it's UV printed flat like the other skins and
+  can be swapped. The lid front skin's latch cut-out has two release slots beside it.
 - **Rectangle (v35)**: no end caps, flush rectangular ends. Each end gets a base skin and a lid skin
   (*Base end* / *Lid end*), the back skin and lid liner get the moved hinge notches, and the
-  inside-cap skins disappear.
+  inside-cap skins disappear. The lid top is still printed straight onto the lid (177.8 × 72.1 mm).
 
 Exports and the ZIP name follow the selected version. The visitor's choice is remembered in their browser.
 
@@ -116,7 +118,7 @@ of the app in a few short steps. Their choice is remembered in the browser (`loc
 cd tests
 npm install
 npm run setup     # installs Chromium for Playwright + makes the test photos
-npm test          # 38 core + 18 layer + 12 case-version + 4 model-protection + 9 price + 29 order-script + 17 order-form + 14 divider + 11 jig-sheet + 4 hosted-download + 15 "Your model" + 13 tour checks
+npm test          # 38 core + 18 layer + 17 case-version + 4 model-protection + 9 price + 29 order-script + 17 order-form + 14 divider + 11 jig-sheet + 4 hosted-download + 15 "Your model" + 13 tour checks
 ```
 
 The tests serve `../index.html` and route the CDN libraries to the local npm copies, so they run offline.
@@ -124,7 +126,7 @@ The tests serve `../index.html` and route the CDN libraries to the local npm cop
 ## Updating the case model
 
 The 3D case and skin outlines are embedded in `index.html` (`<script id="mesh">` and the
-`const DATA = {...}` block), generated from the case STLs (current: v33). If the case geometry
+`const DATA = {...}` block), generated from the case print files (current: Strap loops v33 swap lid, Rectangle v35). If the case geometry
 changes, regenerate those two blocks from the new STLs.
 
 ## Licences

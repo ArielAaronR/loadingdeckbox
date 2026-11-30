@@ -12,7 +12,7 @@ await p.addInitScript(()=>{ try{ localStorage.setItem('loadingdeck:tour:v1','dis
   ok.push(['export buttons enabled', !(await p.isDisabled('#xOne'))]);
   await p.setInputFiles('#file','fixtures/photo_12mp.jpg'); await p.waitForTimeout(800);
   const [d1]=await Promise.all([p.waitForEvent('download'), p.click('#xOne')]); const f1=await d1.path();
-  ok.push(['PNG downloads ('+d1.suggestedFilename()+')', /Lid_Top_177.8x72.1mm_600ppi\.png/.test(d1.suggestedFilename()) && fs.statSync(f1).size>10000]);
+  ok.push(['PNG downloads ('+d1.suggestedFilename()+')', /Lid_Top_172.8x59.0mm_600ppi\.png/.test(d1.suggestedFilename()) && fs.statSync(f1).size>10000]);
   const [d2]=await Promise.all([p.waitForEvent('download',{timeout:60000}), p.click('#xAll')]);
   ok.push(['ZIP downloads ('+d2.suggestedFilename()+')', d2.suggestedFilename()==='3Bay_Case_Skins_600ppi.zip']);
   ok.push(['no script errors', errs.length===0]);

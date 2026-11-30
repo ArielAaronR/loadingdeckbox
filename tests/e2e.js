@@ -40,7 +40,7 @@ const mainColor=async(sel)=>page.evaluate(s=>{ const c=document.querySelector(s)
   await t('Loads with no script errors', ()=> page.errors.length===0 || page.errors.join(' | '));
   await t('3D model is in the scene (lid, base, rocker, insert)', ()=>page.evaluate(()=>!!document.getElementById('loading').hidden));
   await t('Twelve skin slots listed (6 outside, 6 inside)', async()=>{ const a=await page.$$eval('#slotsOut .slot',e=>e.filter(x=>x.offsetParent!==null).length), c=await page.$$eval('#slotsIn .slot',e=>e.filter(x=>x.offsetParent!==null).length); return a===6&&c===6 || `${a}/${c}`; });
-  await t('Slot sizes match the CAD skins', async()=>{ const d=await page.$$eval('#caseSlots .slot',e=>e.filter(x=>x.offsetParent!==null).map(x=>x.querySelector('.dim').textContent)); const want=['177.8 × 72.1','168.0 × 23.1','168.0 × 23.1','168.0 × 40.8','45.1 × 37.6','45.1 × 37.6','171.9 × 58.3','171.0 × 38.7','60.1 × 24.8','60.1 × 24.8','20.5 × 55.0','20.5 × 55.0'];
+  await t('Slot sizes match the CAD skins', async()=>{ const d=await page.$$eval('#caseSlots .slot',e=>e.filter(x=>x.offsetParent!==null).map(x=>x.querySelector('.dim').textContent)); const want=['172.8 × 59.0','168.0 × 23.1','168.0 × 23.1','168.0 × 40.8','45.1 × 37.6','45.1 × 37.6','171.9 × 58.3','171.0 × 38.7','60.1 × 24.8','60.1 × 24.8','20.5 × 55.0','20.5 × 55.0'];
     return want.every((w,i)=>d[i].startsWith(w)) || d.join(' | '); });
   await t('3D canvas is drawing pixels', async()=>{ const n=await page.evaluate(()=>{ const c=document.getElementById('gl'); return c.width*c.height; }); return n>100000; });
 
